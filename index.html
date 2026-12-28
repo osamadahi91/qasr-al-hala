@@ -838,10 +838,10 @@
 
   /* ===== toast ===== */
   var toast = document.getElementById("toast"), toastTimer;
-  function showToast(msg){
+  function showToast(msg, duration){
     toast.textContent = msg; toast.classList.add("on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toast.classList.remove("on"); }, 2600);
+    toastTimer = setTimeout(function(){ toast.classList.remove("on"); }, duration || 2600);
   }
 
   /* ===== cart ===== */
@@ -1086,14 +1086,29 @@
   confirmWrap.addEventListener("click", function(e){ if (e.target === confirmWrap) closeConfirm(); });
 
   /* Send: open WhatsApp with the complete order details. Payment is
-     confirmed afterwards inside the WhatsApp chat. */
+     confirmed afterwards inside the WhatsApp chat. Once the order is
+     handed to WhatsApp, the cart empties completely so the next order
+     starts fresh; the customer's name, phone and address stay filled
+     for convenience, only the notes are cleared. */
+  function clearCartAfterSend(){
+    Object.keys(cart).forEach(function(id){ delete cart[id]; });
+    document.getElementById("custNotes").value = "";
+    modalAdded = false;
+    renderModalQty();
+    renderCart(); /* badge, totals, empty state and add buttons reset */
+    closeConfirm();
+    closeCart();
+    showToast("تم إرسال الطلب، شكراً لك", 4000);
+  }
   var sendBtn = document.getElementById("sendOrder");
   sendBtn.addEventListener("click", function(){
     if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
     if (!validateOrder()){ closeConfirm(); return; }
+    /* Build the full order text first, before the cart is emptied. */
+    var text = orderText();
     window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" +
-      encodeURIComponent(orderText()), "_blank");
-    showToast("فُتح واتساب بالطلب كاملاً — اضغطوا إرسال هناك");
+      encodeURIComponent(text), "_blank");
+    clearCartAfterSend();
   });
   document.getElementById("copyOrderConfirm").addEventListener("click", function(){
     if (navigator.clipboard && navigator.clipboard.writeText){
