@@ -369,8 +369,18 @@
   .receipt-note{color:var(--muted);font-size:13px;line-height:1.9;margin:10px 2px 0}
   .confirm-actions{display:flex;flex-direction:column;gap:9px;margin-top:16px}
   .share-btn{width:100%;background:#fff;color:var(--accent);border:1.5px solid #e3cfcf;border-radius:999px;
-    padding:11px;font-size:14.5px;font-weight:700;min-height:48px;display:none}
-  .share-btn.on{display:block}
+    padding:11px;font-size:14.5px;font-weight:700;min-height:48px;display:none;align-items:center;justify-content:center;gap:9px}
+  .share-btn.on{display:flex}
+  .share-btn svg{width:19px;height:19px;flex:none}
+  .upload-status{display:none;align-items:center;gap:10px;background:#fdfaf4;border:1px solid #eadfc8;
+    border-radius:14px;padding:11px 14px;font-size:14px;line-height:1.8;color:#5d4f47}
+  .upload-status.on{display:flex}
+  .upload-status.err{background:#fdf3f3;border-color:#ecd2d2;color:#8c2b2b}
+  .upload-status.ok{background:#f2f8f3;border-color:#bcdcc4;color:#256b3f}
+  .upload-status .spin{width:18px;height:18px;flex:none;border-radius:50%;
+    border:2px solid rgba(185,151,91,.3);border-top-color:var(--accent);animation:img-spin .8s linear infinite}
+  .upload-status:not(.busy) .spin{display:none}
+  @media (prefers-reduced-motion: reduce){ .upload-status .spin{animation:none} }
   .share-btn:hover{background:var(--accent-soft)}
   .receipt-fallback{display:none;gap:9px}
   .receipt-fallback.on{display:flex}
@@ -434,6 +444,14 @@
     </symbol>
     <symbol id="icon-pin" viewBox="0 0 24 24">
       <path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
+    </symbol>
+    <symbol id="icon-share" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="18" cy="5" r="3"/>
+        <circle cx="6" cy="12" r="3"/>
+        <circle cx="18" cy="19" r="3"/>
+        <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>
+      </g>
     </symbol>
   </defs>
 </svg>
@@ -655,7 +673,7 @@
     <div class="confirm-head">
       <div>
         <h3 id="confirmTitle">تأكيد الطلب</h3>
-        <p class="confirm-sub">راجعوا تفاصيل طلبكم، وأرفقوا إشعار الدفع إن وُجد، ثم أرسلوا الطلب.</p>
+        <p class="confirm-sub">راجعوا تفاصيل طلبكم، وأرفقوا إشعار الدفع إن وُجد، ثم أرسلوا الطلب عبر واتساب. إذا أرفقتم الإشعار، سيُرفع أولاً ويُضاف رابطه إلى رسالة الطلب.</p>
       </div>
       <button class="close-x" id="confirmClose" aria-label="إغلاق تأكيد الطلب"><span class="x" aria-hidden="true">✕</span> إغلاق</button>
     </div>
@@ -677,19 +695,25 @@
     <div class="receipt-preview" id="receiptPreview">
       <img id="receiptImg" alt="معاينة إشعار الدفع المرفق" />
       <span class="file-badge" aria-hidden="true">PDF</span>
-      <div class="meta"><b id="receiptName"></b><small>تم إرفاق إشعار الدفع ✓ — سيُرسل مع الطلب</small></div>
+      <div class="meta"><b id="receiptName"></b><small>تم إرفاق إشعار الدفع ✓ — سيُرفع ويُضاف رابطه إلى رسالة واتساب</small></div>
       <button class="del-btn" id="receiptRemove" type="button">حذف</button>
     </div>
-    <p class="receipt-note" id="receiptNote">إذا أرفقتم إشعار الدفع، اضغطوا «إرسال الطلب مع إشعار الدفع» واختاروا واتساب ليصل الإشعار مع تفاصيل الطلب معاً.</p>
+    <p class="receipt-note" id="receiptNote">اضغطوا «إرسال الطلب عبر واتساب» وسيُفتح واتساب بالطلب كاملاً بكل تفاصيله. وإذا أرفقتم إشعار الدفع، سيُرفع أولاً ثم يُضاف رابطه إلى رسالة الطلب.</p>
     <div class="confirm-actions">
-      <button class="wa-btn" id="sendOrder">
+      <div class="upload-status" id="uploadStatus" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="uploadStatusText"></span></div>
+      <button class="wa-btn" id="sendOrder" aria-label="إرسال الطلب عبر واتساب">
         <svg aria-hidden="true"><use href="#icon-whatsapp"/></svg>
         <span id="sendOrderLabel">إرسال الطلب عبر واتساب</span>
+      </button>
+      <button class="share-btn" id="shareOrder" type="button" aria-label="مشاركة الطلب مع إشعار الدفع">
+        <svg aria-hidden="true"><use href="#icon-share"/></svg>
+        <span>مشاركة الطلب مع إشعار الدفع</span>
       </button>
       <div class="receipt-fallback" id="receiptFallback">
         <button class="copy-btn" id="copyOrderConfirm" type="button">نسخ تفاصيل الطلب</button>
         <button class="copy-btn" id="downloadReceipt" type="button">تنزيل إشعار الدفع</button>
       </div>
+      <button class="copy-btn" id="sendNoLink" type="button" style="margin-top:0;display:none">إرسال عبر واتساب بدون رابط الإشعار</button>
       <button class="copy-btn" id="confirmBack" type="button" style="margin-top:0">رجوع لتعديل الطلب</button>
     </div>
   </div>
@@ -1047,7 +1071,7 @@
 
   /* ===== order message + WhatsApp send ===== */
   function fieldVal(id){ return document.getElementById(id).value.trim(); }
-  function orderText(){
+  function orderText(receiptLink, receiptAttached, receiptLater){
     var lines = ["طلب جديد — قصر الحلا", "——————————"];
     Object.keys(cart).filter(function(id){ return cart[id] > 0; }).forEach(function(id){
       var p = byId(id);
@@ -1061,11 +1085,13 @@
     if (phone) lines.push("رقم الجوال: " + phone);
     if (address) lines.push("العنوان: " + address);
     if (notes) lines.push("ملاحظات: " + notes);
-    if (receiptFile) lines.push("إشعار الدفع: مرفق مع هذا الطلب ✓");
+    if (receiptLink) lines.push("إشعار الدفع: " + receiptLink);
+    else if (receiptAttached) lines.push("إشعار الدفع: مرفق مع هذا الطلب ✓");
+    else if (receiptLater) lines.push("إشعار الدفع: سأرفقه في هذه المحادثة");
     lines.push("", "شكراً لكم");
     return lines.join("\n");
   }
-  var receiptFile = null, receiptUrl = null;
+  var receiptFile = null, receiptUrl = null, uploadedReceiptUrl = null, receiptUploading = false;
   function setFieldError(fieldId, bad){
     document.getElementById(fieldId).classList.toggle("invalid", !!bad);
     return !bad;
@@ -1114,6 +1140,7 @@
     document.getElementById("confirmClose").focus();
   }
   function closeConfirm(){
+    if (receiptUploading){ showToast("جارٍ رفع إشعار الدفع — انتظروا لحظة"); return; }
     confirmWrap.classList.remove("on");
     confirmWrap.setAttribute("aria-hidden", "true");
   }
@@ -1126,40 +1153,62 @@
   document.getElementById("confirmBack").addEventListener("click", closeConfirm);
   confirmWrap.addEventListener("click", function(e){ if (e.target === confirmWrap) closeConfirm(); });
 
-  /* Payment receipt: sent WITH the order via Web Share (files + full order
-     text) so the customer picks WhatsApp and both go together. wa.me links
-     cannot carry a file, so they are only the no-receipt / unsupported
-     fallback. */
+  /* Payment receipt: primary flow uploads the receipt from the browser to a
+     free anonymous host (trying three, in order) and puts its link inside
+     the WhatsApp order message, so the shop receives the full order plus a
+     tappable receipt link. Sharing the file itself stays as a secondary
+     option, and copy / download / WhatsApp-without-link are the fallback if
+     every upload fails. The cart is never cleared here. */
   var receiptInput = document.getElementById("receiptInput"),
       receiptPreview = document.getElementById("receiptPreview"),
       receiptDrop = document.getElementById("receiptDrop"),
       receiptNote = document.getElementById("receiptNote"),
       receiptFallback = document.getElementById("receiptFallback"),
       sendBtn = document.getElementById("sendOrder"),
-      sendLabel = document.getElementById("sendOrderLabel");
+      sendLabel = document.getElementById("sendOrderLabel"),
+      shareBtn = document.getElementById("shareOrder"),
+      sendNoLinkBtn = document.getElementById("sendNoLink"),
+      uploadStatus = document.getElementById("uploadStatus"),
+      uploadStatusText = document.getElementById("uploadStatusText");
   function canShareReceipt(){
     try {
       return !!(receiptFile && navigator.share && navigator.canShare &&
         navigator.canShare({ files:[receiptFile] }));
     } catch (e){ return false; }
   }
+  function setUploadStatus(text, kind){
+    if (!text){ uploadStatus.className = "upload-status"; uploadStatusText.textContent = ""; return; }
+    uploadStatus.className = "upload-status on" + (kind ? " " + kind : "");
+    uploadStatusText.textContent = text;
+  }
   function refreshReceiptUI(){
-    var can = canShareReceipt();
-    sendLabel.textContent = receiptFile
-      ? "إرسال الطلب مع إشعار الدفع"
+    sendLabel.textContent = receiptUploading
+      ? "جارٍ رفع إشعار الدفع…"
       : "إرسال الطلب عبر واتساب";
-    receiptFallback.classList.toggle("on", !!receiptFile && !can);
+    sendBtn.setAttribute("aria-label", sendLabel.textContent);
+    sendBtn.disabled = receiptUploading;
+    shareBtn.classList.toggle("on", canShareReceipt());
+    shareBtn.disabled = receiptUploading;
     receiptNote.textContent = !receiptFile
-      ? "إذا أرفقتم إشعار الدفع، اضغطوا «إرسال الطلب مع إشعار الدفع» واختاروا واتساب ليصل الإشعار مع تفاصيل الطلب معاً."
-      : can
-        ? "إشعار الدفع مرفق ✓ اضغطوا «إرسال الطلب مع إشعار الدفع» ثم اختاروا واتساب، وسيُرسل الإشعار مع تفاصيل الطلب كاملة في رسالة واحدة."
-        : "هذا المتصفح لا يدعم إرسال الملف مع الرسالة: سيُفتح واتساب بتفاصيل الطلب كاملة، وأرفقوا إشعار الدفع في المحادثة. يمكنكم أيضاً نسخ الطلب أو تنزيل الإشعار من الزرين بالأسفل.";
+      ? "اضغطوا «إرسال الطلب عبر واتساب» وسيُفتح واتساب بالطلب كاملاً بكل تفاصيله. وإذا أرفقتم إشعار الدفع، سيُرفع أولاً ثم يُضاف رابطه إلى رسالة الطلب."
+      : uploadedReceiptUrl
+        ? "تم رفع إشعار الدفع ✓ اضغطوا «إرسال الطلب عبر واتساب» وسيُفتح واتساب بالطلب كاملاً ورابط الإشعار داخل الرسالة."
+        : "إشعار الدفع مرفق ✓ عند الضغط على «إرسال الطلب عبر واتساب» سيُرفع الإشعار أولاً، ثم يُفتح واتساب بالطلب كاملاً ورابط الإشعار داخل الرسالة.";
+  }
+  function showUploadFallback(){
+    receiptFallback.classList.add("on");
+    sendNoLinkBtn.style.display = "";
+  }
+  function hideUploadFallback(){
+    receiptFallback.classList.remove("on");
+    sendNoLinkBtn.style.display = "none";
   }
   receiptInput.addEventListener("change", function(){
     var f = receiptInput.files && receiptInput.files[0];
-    if (!f) return;
+    if (!f || receiptUploading) return;
     if (receiptUrl) URL.revokeObjectURL(receiptUrl);
     receiptFile = f;
+    uploadedReceiptUrl = null;
     receiptUrl = URL.createObjectURL(f);
     var isImg = /^image\//.test(f.type || "");
     receiptPreview.classList.toggle("no-img", !isImg);
@@ -1167,48 +1216,218 @@
     document.getElementById("receiptName").textContent = f.name;
     receiptPreview.classList.add("on");
     receiptDrop.style.display = "none";
+    hideUploadFallback();
+    setUploadStatus("");
     refreshReceiptUI();
-    showToast("تم إرفاق إشعار الدفع ✓ سيُرسل مع الطلب");
+    showToast("تم إرفاق إشعار الدفع ✓ سيُرفع ويُضاف رابطه لرسالة واتساب");
   });
   document.getElementById("receiptRemove").addEventListener("click", function(){
+    if (receiptUploading) return;
     receiptFile = null;
+    uploadedReceiptUrl = null;
     if (receiptUrl){ URL.revokeObjectURL(receiptUrl); receiptUrl = null; }
     receiptInput.value = "";
     receiptPreview.classList.remove("on");
     receiptDrop.style.display = "";
+    hideUploadFallback();
+    setUploadStatus("");
     refreshReceiptUI();
   });
-  function openWhatsAppOrder(){
-    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(orderText()), "_blank");
+  function whatsAppOrderUrl(receiptLink, receiptLater){
+    return "https://wa.me/" + WHATSAPP_NUMBER + "?text=" +
+      encodeURIComponent(orderText(receiptLink, false, receiptLater));
   }
+  function openWhatsAppOrder(receiptLink, receiptLater){
+    window.open(whatsAppOrderUrl(receiptLink, receiptLater), "_blank");
+  }
+
+  /* --- receipt upload: rename safely, compress big images, 3 hosts --- */
+  function receiptExt(file){
+    var m = /\.([a-z0-9]{2,5})$/i.exec(file.name || "");
+    if (m) return m[1].toLowerCase();
+    if (/pdf/.test(file.type || "")) return "pdf";
+    if (/png/.test(file.type || "")) return "png";
+    if (/webp/.test(file.type || "")) return "webp";
+    return "jpg";
+  }
+  function renamedReceipt(file, ext){
+    var name = "payment-receipt-" + Date.now() + "." + (ext || receiptExt(file));
+    try { return new File([file], name, { type:file.type || "application/octet-stream" }); }
+    catch (e){ return file; }
+  }
+  function prepareReceiptFile(file){
+    /* Large photos upload slowly on weak connections: shrink to max 1600px
+       JPEG first. Small images and PDFs go as-is. Any failure falls back
+       to the original file. */
+    if (!/^image\//.test(file.type || "") || /gif/.test(file.type || "")){
+      return Promise.resolve(renamedReceipt(file));
+    }
+    return new Promise(function(resolve){
+      var url = URL.createObjectURL(file), img = new Image(), settled = false;
+      function finish(out){ if (!settled){ settled = true; URL.revokeObjectURL(url); resolve(out); } }
+      img.onload = function(){
+        try {
+          var maxSide = Math.max(img.naturalWidth, img.naturalHeight);
+          if (maxSide <= 1600 && file.size <= 700 * 1024){ finish(renamedReceipt(file)); return; }
+          var scale = Math.min(1, 1600 / maxSide),
+              canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(function(blob){
+            if (blob && blob.size > 0){
+              try {
+                finish(new File([blob], "payment-receipt-" + Date.now() + ".jpg", { type:"image/jpeg" }));
+                return;
+              } catch (e){ /* fall through */ }
+            }
+            finish(renamedReceipt(file));
+          }, "image/jpeg", 0.82);
+        } catch (e){ finish(renamedReceipt(file)); }
+      };
+      img.onerror = function(){ finish(renamedReceipt(file)); };
+      setTimeout(function(){ finish(renamedReceipt(file)); }, 8000);
+      img.src = url;
+    });
+  }
+  function fetchWithTimeout(url, options, ms){
+    if (typeof AbortController === "undefined") return fetch(url, options);
+    var ctrl = new AbortController();
+    options = options || {};
+    options.signal = ctrl.signal;
+    var timer = setTimeout(function(){ ctrl.abort(); }, ms);
+    return fetch(url, options).then(function(res){
+      clearTimeout(timer); return res;
+    }, function(err){ clearTimeout(timer); throw err; });
+  }
+  function uploadToTmpfiles(file){
+    var fd = new FormData(); fd.append("file", file);
+    return fetchWithTimeout("https://tmpfiles.org/api/v1/upload",
+      { method:"POST", body:fd }, 30000).then(function(res){
+      if (!res.ok) throw new Error("tmpfiles " + res.status);
+      return res.json();
+    }).then(function(json){
+      var url = json && json.data && json.data.url;
+      if (!url) throw new Error("tmpfiles: no url");
+      /* page URL -> direct download URL */
+      return url.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+    });
+  }
+  function uploadToUguu(file){
+    var fd = new FormData(); fd.append("files[]", file);
+    return fetchWithTimeout("https://uguu.se/upload.php?output=json",
+      { method:"POST", body:fd }, 30000).then(function(res){
+      if (!res.ok) throw new Error("uguu " + res.status);
+      return res.json();
+    }).then(function(json){
+      var url = json && json.files && json.files[0] && json.files[0].url;
+      if (!url) throw new Error("uguu: no url");
+      return url;
+    });
+  }
+  function uploadToLitterbox(file){
+    var fd = new FormData();
+    fd.append("reqtype", "fileupload");
+    fd.append("time", "72h");
+    fd.append("fileToUpload", file);
+    return fetchWithTimeout("https://litterbox.catbox.moe/resources/internals/api.php",
+      { method:"POST", body:fd }, 45000).then(function(res){
+      if (!res.ok) throw new Error("litterbox " + res.status);
+      return res.text();
+    }).then(function(text){
+      var url = (text || "").trim();
+      if (!/^https:\/\//.test(url)) throw new Error("litterbox: no url");
+      return url;
+    });
+  }
+  var UPLOAD_HOSTS = [uploadToTmpfiles, uploadToUguu, uploadToLitterbox];
+  function uploadReceipt(file){
+    var attempt = 0;
+    function next(){
+      if (attempt >= UPLOAD_HOSTS.length) return Promise.reject(new Error("all uploads failed"));
+      setUploadStatus("جارٍ رفع إشعار الدفع… (المحاولة " + (attempt + 1) + " من " + UPLOAD_HOSTS.length + ") لا تغلقوا الصفحة.", "busy");
+      return UPLOAD_HOSTS[attempt++](file).catch(next);
+    }
+    return next();
+  }
+
   sendBtn.addEventListener("click", function(){
+    if (receiptUploading) return;
     if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
     if (!validateOrder()){ closeConfirm(); return; }
-    if (receiptFile && canShareReceipt()){
-      sendBtn.disabled = true;
-      navigator.share({
-        title:"طلب جديد — قصر الحلا",
-        text:orderText(),
-        files:[receiptFile]
-      }).then(function(){
-        showToast("تم إرسال الطلب مع إشعار الدفع ✓");
-      }).catch(function(err){
-        /* Cancelled share sheet: keep cart, receipt and popup untouched. */
-        if (err && err.name === "AbortError"){
-          showToast("أُلغي الإرسال — طلبكم وإشعار الدفع ما زالا هنا");
-        } else {
-          showToast("تعذّرت المشاركة من هذا المتصفح — جرّبوا نسخ الطلب وتنزيل الإشعار");
-          receiptFallback.classList.add("on");
-        }
-      }).finally(function(){ sendBtn.disabled = false; });
-      return;
+    if (!receiptFile){ openWhatsAppOrder(null, false); return; }
+    if (uploadedReceiptUrl){ openWhatsAppOrder(uploadedReceiptUrl, false); return; }
+    /* Open the WhatsApp tab now, inside the click, so the browser does not
+       block it after the async upload; navigate it once the link is ready. */
+    var waWindow = null;
+    try { waWindow = window.open("about:blank", "_blank"); } catch (e){ waWindow = null; }
+    if (waWindow){
+      try {
+        waWindow.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قصر الحلا</title></head>' +
+          '<body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 20px;color:#382c28">' +
+          '<p style="font-size:18px;font-weight:600">جارٍ رفع إشعار الدفع…</p>' +
+          '<p style="color:#8d7f76">لحظات ويُفتح واتساب بطلبكم كاملاً مع رابط الإشعار.</p></body></html>');
+        waWindow.document.close();
+      } catch (e){ /* placeholder text is best-effort */ }
     }
-    openWhatsAppOrder();
-    if (receiptFile) showToast("فُتح واتساب بالطلب كاملاً — أرفقوا إشعار الدفع في المحادثة");
+    receiptUploading = true;
+    hideUploadFallback();
+    setUploadStatus("جارٍ تجهيز إشعار الدفع للرفع…", "busy");
+    refreshReceiptUI();
+    prepareReceiptFile(receiptFile).then(uploadReceipt).then(function(url){
+      uploadedReceiptUrl = url;
+      receiptUploading = false;
+      setUploadStatus("تم رفع إشعار الدفع ✓ يُفتح الآن واتساب بالطلب كاملاً ورابط الإشعار داخل الرسالة — اضغطوا إرسال هناك.", "ok");
+      refreshReceiptUI();
+      if (waWindow && !waWindow.closed){
+        waWindow.location.assign(whatsAppOrderUrl(url, false));
+        showToast("تم رفع الإشعار ✓ أكملوا الإرسال في واتساب");
+      } else {
+        openWhatsAppOrder(url, false);
+        showToast("تم رفع الإشعار ✓ اضغطوا الزر مجدداً إن لم يُفتح واتساب");
+      }
+    }).catch(function(){
+      receiptUploading = false;
+      if (waWindow && !waWindow.closed){ try { waWindow.close(); } catch (e){} }
+      setUploadStatus("تعذّر رفع إشعار الدفع من هذا الاتصال. طلبكم وسلتكم محفوظان — جرّبوا الزر مجدداً، أو شاركوا الإشعار مع الطلب، أو أرسلوا عبر واتساب بدون الرابط وأرفقوا الإشعار في المحادثة.", "err");
+      showUploadFallback();
+      refreshReceiptUI();
+      showToast("تعذّر رفع الإشعار — اختاروا أحد البدائل بالأسفل");
+    });
+  });
+  shareBtn.addEventListener("click", function(){
+    if (!receiptFile || receiptUploading) return;
+    if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
+    if (!validateOrder()){ closeConfirm(); return; }
+    shareBtn.disabled = true;
+    navigator.share({
+      title:"طلب جديد — قصر الحلا",
+      text:orderText(uploadedReceiptUrl, !uploadedReceiptUrl, false),
+      files:[receiptFile]
+    }).then(function(){
+      showToast("تمت مشاركة الطلب مع إشعار الدفع ✓");
+    }).catch(function(err){
+      if (err && err.name === "AbortError"){
+        showToast("أُلغيت المشاركة — طلبكم وإشعار الدفع ما زالا هنا");
+      } else {
+        showToast("تعذّرت المشاركة من هذا المتصفح — جرّبوا زر واتساب أو البدائل بالأسفل");
+        showUploadFallback();
+      }
+    }).finally(function(){ shareBtn.disabled = false; });
+  });
+  sendNoLinkBtn.addEventListener("click", function(){
+    if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
+    if (!validateOrder()){ closeConfirm(); return; }
+    openWhatsAppOrder(null, true);
+    showToast("فُتح واتساب بالطلب كاملاً — أرفقوا إشعار الدفع في المحادثة");
   });
   document.getElementById("copyOrderConfirm").addEventListener("click", function(){
+    var text = orderText(uploadedReceiptUrl, !!receiptFile && !uploadedReceiptUrl, false);
     if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(orderText()).then(function(){
+      navigator.clipboard.writeText(text).then(function(){
         showToast("نُسخ الطلب كاملاً — الصقوه في محادثة واتساب");
       }).catch(function(){ showToast("تعذّر النسخ تلقائياً في هذا المتصفح"); });
     } else { showToast("تعذّر النسخ تلقائياً في هذا المتصفح"); }
@@ -1227,7 +1446,7 @@
   document.getElementById("copyOrder").addEventListener("click", function(){
     if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
     if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(orderText()).then(function(){ showToast("نُسخ الطلب — الصقوه في أي محادثة"); });
+      navigator.clipboard.writeText(orderText(uploadedReceiptUrl, !!receiptFile && !uploadedReceiptUrl, false)).then(function(){ showToast("نُسخ الطلب — الصقوه في أي محادثة"); });
     } else { showToast("تعذّر النسخ تلقائياً في هذا المتصفح"); }
   });
   document.getElementById("instagramLink").addEventListener("click", function(e){
