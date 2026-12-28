@@ -372,6 +372,14 @@
     padding:11px;font-size:14.5px;font-weight:700;min-height:48px;display:none}
   .share-btn.on{display:block}
   .share-btn:hover{background:var(--accent-soft)}
+  .receipt-fallback{display:none;gap:9px}
+  .receipt-fallback.on{display:flex}
+  .receipt-fallback .copy-btn{margin-top:0;flex:1}
+  .receipt-preview .file-badge{width:58px;height:58px;border-radius:10px;flex:none;display:none;
+    place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px}
+  .receipt-preview.no-img img{display:none}
+  .receipt-preview.no-img .file-badge{display:grid}
+  .wa-btn:disabled{opacity:.65;cursor:wait}
   @media(max-width:640px){
     .confirm-modal{padding:20px 18px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   }
@@ -665,19 +673,23 @@
       <b>إرفاق إشعار الدفع</b>
       <small>اضغطوا لاختيار صورة إشعار التحويل أو الدفع (اختياري)</small>
     </label>
-    <input type="file" id="receiptInput" accept="image/*" hidden />
+    <input type="file" id="receiptInput" accept="image/*,application/pdf" hidden />
     <div class="receipt-preview" id="receiptPreview">
       <img id="receiptImg" alt="معاينة إشعار الدفع المرفق" />
-      <div class="meta"><b id="receiptName"></b><small>تم إرفاق إشعار الدفع ✓</small></div>
+      <span class="file-badge" aria-hidden="true">PDF</span>
+      <div class="meta"><b id="receiptName"></b><small>تم إرفاق إشعار الدفع ✓ — سيُرسل مع الطلب</small></div>
       <button class="del-btn" id="receiptRemove" type="button">حذف</button>
     </div>
-    <p class="receipt-note">ملاحظة: صورة إشعار الدفع لا تُرسل تلقائياً مع رابط واتساب؛ بعد فتح المحادثة أرفقوا الصورة نفسها هناك ليصلنا الطلب مع الإشعار.</p>
+    <p class="receipt-note" id="receiptNote">إذا أرفقتم إشعار الدفع، اضغطوا «إرسال الطلب مع إشعار الدفع» واختاروا واتساب ليصل الإشعار مع تفاصيل الطلب معاً.</p>
     <div class="confirm-actions">
       <button class="wa-btn" id="sendOrder">
         <svg aria-hidden="true"><use href="#icon-whatsapp"/></svg>
-        إرسال الطلب عبر واتساب
+        <span id="sendOrderLabel">إرسال الطلب عبر واتساب</span>
       </button>
-      <button class="share-btn" id="shareReceipt" type="button">مشاركة الطلب مع إشعار الدفع</button>
+      <div class="receipt-fallback" id="receiptFallback">
+        <button class="copy-btn" id="copyOrderConfirm" type="button">نسخ تفاصيل الطلب</button>
+        <button class="copy-btn" id="downloadReceipt" type="button">تنزيل إشعار الدفع</button>
+      </div>
       <button class="copy-btn" id="confirmBack" type="button" style="margin-top:0">رجوع لتعديل الطلب</button>
     </div>
   </div>
@@ -1037,18 +1049,19 @@
   function fieldVal(id){ return document.getElementById(id).value.trim(); }
   function orderText(){
     var lines = ["طلب جديد — قصر الحلا", "——————————"];
-    Object.keys(cart).forEach(function(id){
+    Object.keys(cart).filter(function(id){ return cart[id] > 0; }).forEach(function(id){
       var p = byId(id);
-      lines.push("• " + p.name + " × " + cart[id] + " — " + (p.price * cart[id]) + " ₪");
+      lines.push("• " + p.name + " × " + cart[id] +
+        " (" + p.price + " ₪ " + p.unit + ") — " + (p.price * cart[id]) + " ₪");
     });
-    lines.push("——————————", "المجموع: " + cartSum() + " ₪", "");
+    lines.push("——————————", "المجموع الكلي: " + cartSum() + " ₪", "");
     var name = fieldVal("custName"), phone = fieldVal("custPhone"),
         address = fieldVal("custAddress"), notes = fieldVal("custNotes");
     if (name) lines.push("الاسم: " + name);
     if (phone) lines.push("رقم الجوال: " + phone);
     if (address) lines.push("العنوان: " + address);
     if (notes) lines.push("ملاحظات: " + notes);
-    if (receiptFile) lines.push("إشعار الدفع: أرفقه مع هذه الرسالة في المحادثة");
+    if (receiptFile) lines.push("إشعار الدفع: مرفق مع هذا الطلب ✓");
     lines.push("", "شكراً لكم");
     return lines.join("\n");
   }
@@ -1113,14 +1126,34 @@
   document.getElementById("confirmBack").addEventListener("click", closeConfirm);
   confirmWrap.addEventListener("click", function(e){ if (e.target === confirmWrap) closeConfirm(); });
 
-  /* payment receipt attachment (preview only; wa.me cannot carry the file) */
+  /* Payment receipt: sent WITH the order via Web Share (files + full order
+     text) so the customer picks WhatsApp and both go together. wa.me links
+     cannot carry a file, so they are only the no-receipt / unsupported
+     fallback. */
   var receiptInput = document.getElementById("receiptInput"),
       receiptPreview = document.getElementById("receiptPreview"),
       receiptDrop = document.getElementById("receiptDrop"),
-      shareBtn = document.getElementById("shareReceipt");
-  function refreshShareBtn(){
-    var can = receiptFile && navigator.canShare && navigator.canShare({ files:[receiptFile] });
-    shareBtn.classList.toggle("on", !!can);
+      receiptNote = document.getElementById("receiptNote"),
+      receiptFallback = document.getElementById("receiptFallback"),
+      sendBtn = document.getElementById("sendOrder"),
+      sendLabel = document.getElementById("sendOrderLabel");
+  function canShareReceipt(){
+    try {
+      return !!(receiptFile && navigator.share && navigator.canShare &&
+        navigator.canShare({ files:[receiptFile] }));
+    } catch (e){ return false; }
+  }
+  function refreshReceiptUI(){
+    var can = canShareReceipt();
+    sendLabel.textContent = receiptFile
+      ? "إرسال الطلب مع إشعار الدفع"
+      : "إرسال الطلب عبر واتساب";
+    receiptFallback.classList.toggle("on", !!receiptFile && !can);
+    receiptNote.textContent = !receiptFile
+      ? "إذا أرفقتم إشعار الدفع، اضغطوا «إرسال الطلب مع إشعار الدفع» واختاروا واتساب ليصل الإشعار مع تفاصيل الطلب معاً."
+      : can
+        ? "إشعار الدفع مرفق ✓ اضغطوا «إرسال الطلب مع إشعار الدفع» ثم اختاروا واتساب، وسيُرسل الإشعار مع تفاصيل الطلب كاملة في رسالة واحدة."
+        : "هذا المتصفح لا يدعم إرسال الملف مع الرسالة: سيُفتح واتساب بتفاصيل الطلب كاملة، وأرفقوا إشعار الدفع في المحادثة. يمكنكم أيضاً نسخ الطلب أو تنزيل الإشعار من الزرين بالأسفل.";
   }
   receiptInput.addEventListener("change", function(){
     var f = receiptInput.files && receiptInput.files[0];
@@ -1128,12 +1161,14 @@
     if (receiptUrl) URL.revokeObjectURL(receiptUrl);
     receiptFile = f;
     receiptUrl = URL.createObjectURL(f);
-    document.getElementById("receiptImg").src = receiptUrl;
+    var isImg = /^image\//.test(f.type || "");
+    receiptPreview.classList.toggle("no-img", !isImg);
+    if (isImg) document.getElementById("receiptImg").src = receiptUrl;
     document.getElementById("receiptName").textContent = f.name;
     receiptPreview.classList.add("on");
     receiptDrop.style.display = "none";
-    refreshShareBtn();
-    showToast("تم إرفاق إشعار الدفع ✓");
+    refreshReceiptUI();
+    showToast("تم إرفاق إشعار الدفع ✓ سيُرسل مع الطلب");
   });
   document.getElementById("receiptRemove").addEventListener("click", function(){
     receiptFile = null;
@@ -1141,19 +1176,54 @@
     receiptInput.value = "";
     receiptPreview.classList.remove("on");
     receiptDrop.style.display = "";
-    refreshShareBtn();
+    refreshReceiptUI();
   });
-  shareBtn.addEventListener("click", function(){
-    if (!receiptFile || !navigator.share) return;
-    navigator.share({ title:"طلب — قصر الحلا", text:orderText(), files:[receiptFile] })
-      .catch(function(){ /* user dismissed the share sheet */ });
-  });
-  document.getElementById("sendOrder").addEventListener("click", function(){
+  function openWhatsAppOrder(){
+    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(orderText()), "_blank");
+  }
+  sendBtn.addEventListener("click", function(){
     if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
     if (!validateOrder()){ closeConfirm(); return; }
-    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(orderText()), "_blank");
-    if (receiptFile) showToast("فُتحت محادثة واتساب — أرفقوا صورة إشعار الدفع هناك");
+    if (receiptFile && canShareReceipt()){
+      sendBtn.disabled = true;
+      navigator.share({
+        title:"طلب جديد — قصر الحلا",
+        text:orderText(),
+        files:[receiptFile]
+      }).then(function(){
+        showToast("تم إرسال الطلب مع إشعار الدفع ✓");
+      }).catch(function(err){
+        /* Cancelled share sheet: keep cart, receipt and popup untouched. */
+        if (err && err.name === "AbortError"){
+          showToast("أُلغي الإرسال — طلبكم وإشعار الدفع ما زالا هنا");
+        } else {
+          showToast("تعذّرت المشاركة من هذا المتصفح — جرّبوا نسخ الطلب وتنزيل الإشعار");
+          receiptFallback.classList.add("on");
+        }
+      }).finally(function(){ sendBtn.disabled = false; });
+      return;
+    }
+    openWhatsAppOrder();
+    if (receiptFile) showToast("فُتح واتساب بالطلب كاملاً — أرفقوا إشعار الدفع في المحادثة");
   });
+  document.getElementById("copyOrderConfirm").addEventListener("click", function(){
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(orderText()).then(function(){
+        showToast("نُسخ الطلب كاملاً — الصقوه في محادثة واتساب");
+      }).catch(function(){ showToast("تعذّر النسخ تلقائياً في هذا المتصفح"); });
+    } else { showToast("تعذّر النسخ تلقائياً في هذا المتصفح"); }
+  });
+  document.getElementById("downloadReceipt").addEventListener("click", function(){
+    if (!receiptFile || !receiptUrl) return;
+    var a = document.createElement("a");
+    a.href = receiptUrl;
+    a.download = receiptFile.name || "payment-receipt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast("نُزّل إشعار الدفع — أرفقوه في محادثة واتساب");
+  });
+  refreshReceiptUI();
   document.getElementById("copyOrder").addEventListener("click", function(){
     if (!cartQty()){ showToast("السلة فارغة — أضيفوا صنفاً أولاً"); return; }
     if (navigator.clipboard && navigator.clipboard.writeText){
